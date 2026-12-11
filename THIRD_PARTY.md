@@ -76,3 +76,11 @@ Each file names its source in its header.
 
 The generated robot assets (`$DG_ASSETS`, `bridge/assets/`) are produced at setup time from flexiv_description and
 from ManiSkill's assets; they are not part of this repository.
+
+## Images and clips
+
+The images and clips in `docs/media/` are rendered from this repository's simulation (frames, clips and GIF previews
+of its case gallery and arm-swap gallery). The rendered scenes contain models that the setup scripts fetch (first
+table): ManiSkill's table scene and Panda arm, the bowl and objects of ManiSkill's YCB download, the Robotiq 2F-85 of
+ManiSkill-Robotiq_2F, and the Enlight L and Grav generated from flexiv_description. The arm-swap and open-loop clips
+show the actions and predictions of pi05_droid and pi05_droid_jointpos_polaris (model credit above).

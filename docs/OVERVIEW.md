@@ -450,6 +450,17 @@ A clip shows a third-person view (a render-only camera), the task's two cameras 
 policy's 160 × 90 images, rendered again from the restored states and enlarged twice without smoothing), live values,
 and a timeline with one row per success condition and stage flag, filled at the steps at which it is true.
 
+| ![A frame of a clip: put in bowl, analytical generator, seed 0, step 90](media/case-put-in-bowl-ycb-seed-0-step-90.png) | ![A frame of a clip: close drawer, analytical generator, seed 0, step 45](media/case-close-drawer-seed-0-step-45.png) |
+|---|---|
+| Put in bowl (ten YCB objects), analytical generator, seed 0, step 90 of 132 | Close drawer, analytical generator, seed 0, step 45 of 64 |
+
+Clips (MP4, 15 frames per second, in `docs/media/`):
+[analytical generator, put in bowl (ten YCB objects), seed 0](media/case-analytical-generator-put-in-bowl-ycb-seed-0.mp4);
+[analytical generator, close drawer, seed 0](media/case-analytical-generator-close-drawer-seed-0.mp4);
+[PPO, put in bowl (cube), seed 10000039, success, kept to the end](media/case-ppo-put-in-bowl-cube-seed-10000039.mp4);
+[PPO, put in bowl (cube), seed 10000000, bowl-thrown](media/case-ppo-put-in-bowl-cube-seed-10000000.mp4);
+[Diffusion Policy, image input, put in bowl (cube), seed 20000035, success, kept to the end](media/case-diffusion-policy-image-input-put-in-bowl-cube-seed-20000035.mp4).
+
 **Classes**, first match wins, in this order (the rules read logged values only):
 
 | task | class | rule |
@@ -728,16 +739,34 @@ the two DROID models through the bridge and compares it with a simulated DROID r
   seeds of each task (30,000,000–30,000,009) and every policy. Per task, one open-loop clip of the first expert episode
   (the images as rendered and swapped, with the expert's and each model's predicted tool paths); and still sheets.
 
-**How to run.**
+![A frame of an arm-swap clip: pi05_droid, close drawer, seed 30000000, step 180, conditions A, B and C](media/arm-swap-pi05-droid-close-drawer-step-180.png)
+
+A frame of a clip: pi05_droid, close drawer, seed 30000000, step 180 of 450. Clips (MP4, 15 frames per second, in
+`docs/media/`): [pi05_droid, close drawer, seed 30000000](media/arm-swap-pi05-droid-close-drawer-seed-30000000.mp4)
+(success in A, B and C);
+[pi05_droid_jointpos_polaris, put in bowl, seed 30000009](media/arm-swap-pi05-droid-jointpos-polaris-put-in-bowl-seed-30000009.mp4)
+(success in A, B and C);
+[scripted oracle, joint-position commands, put in bowl, seed 30000000](media/arm-swap-scripted-oracle-joint-position-put-in-bowl-seed-30000000.mp4)
+(success in A and B).
+
+**How to run.** The expert episodes are recorded first (`expert.py`, the analytical generator on the Enlight in this
+cell, seeds 40,000,000–40,000,099, the first 20 recorded); `swap_views.py` and `open_loop.py` read them. A command with
+a model needs that model's server (section 11) on the port given.
 ```bash
 $DG_PY -m datagen.armswap.check_droid_robot                 # --part a|b|gripper: one part
 $DG_PY -m datagen.armswap.check_grasp_hold --form velocity --trials 20
+$DG_PY -m datagen.armswap.expert --task bowl --seeds 40000000:40000100 --num-procs 4 --name expert_bowl --save-first 20
+$DG_PY -m datagen.armswap.expert --task drawer --seeds 40000000:40000100 --num-procs 4 --name expert_drawer --save-first 20
 $DG_PY -m datagen.armswap.swap_views --task bowl --max_episodes 2
 $DG_PY -m datagen.armswap.check_runner
 $DG_PY -m datagen.armswap.batch --model oracle_velocity --tasks drawer --conds A,B_replan --seeds 30000000:30000003   # no server
 $DG_PY -m datagen.armswap.batch --model pi05_droid --tasks bowl,drawer --conds A,B_replan,C_replan --seeds 30000000:30000050 --port 8001
 $DG_PY -m datagen.armswap.analyze
 $DG_PY -m datagen.armswap.summary                            # the tables of this section, from the result files
+$DG_PY -m datagen.armswap.open_loop prepare                  # open loop on the expert episodes (below)
+$DG_PY -m datagen.armswap.open_loop query --model pi05_droid --port 8001
+$DG_PY -m datagen.armswap.open_loop query --model pi05_droid_jointpos_polaris --port 8004
+$DG_PY -m datagen.armswap.open_loop evaluate                 # $DATA_ROOT/eval/armswap/open_loop.json
 $DG_PY -m datagen.armswap.clips episodes --models pi05_droid --tasks drawer --seeds 30000000:30000010
 $DG_PY -m datagen.armswap.clips open_loop
 $DG_PY -m datagen.armswap.clips sheets --sheet-dir $DG/gallery/armswap_page/sheets
@@ -818,6 +847,14 @@ Paired differences of the cosine (bootstrap over the 20 episodes): raw − swapp
 (bowl), +0.851 [+0.761, +0.949] and +0.368 [+0.246, +0.487] (drawer). Both models use the images (swapped − grey is
 above 0 in all four cases), and the swap did not raise the agreement with the Enlight's motion. The constant-velocity
 reference knows the current motion, which the models do not.
+
+![A frame of the open-loop clip: put in bowl, expert episode seed 40000000, query at step 56](media/arm-swap-open-loop-put-in-bowl-query-56.png)
+
+A frame of the open-loop clip of the bowl task (expert episode seed 40000000, query at step 56): the images as rendered
+(left) and swapped (right), with the expert's tool path over the following 8 steps (white) and the paths that
+pi05_droid (orange) and pi05_droid_jointpos_polaris (blue) predicted from that image set. Clips (MP4):
+[put in bowl](media/arm-swap-open-loop-put-in-bowl.mp4) (14 query points) and
+[close drawer](media/arm-swap-open-loop-close-drawer.mp4) (6 query points).
 
 **Limitations.**
 - Condition A is the reference, not a success rate of 1: on the simulated DROID robot, pi05_droid succeeds in the
@@ -1186,5 +1223,5 @@ OpenVLA checkout or the extracted BridgeData V2 sample (`test_openvla_wrapper.py
 - The Diffusion Policy with image input reached 0.030 in the put-in-bowl task.
 - The virtual Franka drifts upward over long horizons (sections 11 and 14).
 - The replays of recorded episodes use the kinematic model of the Enlight, without dynamics or contacts (section 14).
-- Datasets, checkpoints and clips are not part of this repository; the setup scripts fetch the third-party
-  code, models and data at pinned versions (THIRD_PARTY.md).
+- Datasets and checkpoints are not part of this repository, and of the galleries' clips it holds only the 10 in
+  `docs/media/`; the setup scripts fetch the third-party code, models and data at pinned versions (THIRD_PARTY.md).
