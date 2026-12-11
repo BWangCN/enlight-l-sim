@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Generate the DROID robot of the arm-swap task: Franka Panda + Robotiq 2F-85, from ManiSkill's own assets.
+
+    $DG_PY -m datagen.armswap.make_franka_robotiq
+
+Sources (both shipped with or downloaded by ManiSkill 3.0.1):
+  * arm: mani_skill/assets/robots/panda/panda_v2.urdf, links panda_link0..panda_link8 and joints panda_joint1..8
+    (the Franka hand and fingers are dropped);
+  * gripper: ManiSkill's Robotiq 2F-85 asset (python -m mani_skill.utils.download_asset robotiq_2f; GitHub
+    haosulab/ManiSkill-Robotiq_2F v0.1.0), robotiq_2f_85.urdf, all links and joints unchanged;
+  * coupling: that asset's meshes/visual/robotiq_gripper_coupling.stl (75 mm diameter, 13.9 mm thick, in mm,
+    centred on its origin), as a visual and collision mesh of its own link.
+Mount: panda_link8 -> coupling (fixed, 7.0 mm along the flange axis, so that its lower face
+lies on the flange) -> robotiq_arg2f_base_link (fixed, 6.9 mm further, on the coupling's upper face), no rotation
+about the flange axis: the fingers close along panda_link8's y axis (0 degrees).
+The Robotiq's two four-bar linkages are closed with constraints by the agent (datagen/armswap/franka_robotiq.py), as
+ManiSkill's XArm6Robotiq does.
+
+Output: $DG_ASSETS/panda_robotiq_droid/panda_robotiq_droid.urdf with copies of the meshes it uses (generated and
+third-party files stay under DATA_ROOT). The script prints the sha256 of the URDF.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import pathlib
+import shutil
+import xml.etree.ElementTree as ET
+
+import mani_skill
+
+MS_PKG = pathlib.Path(mani_skill.__file__).resolve().parent
+PANDA_URDF = MS_PKG / "assets/robots/panda/panda_v2.urdf"
+ROBOTIQ_DIR = pathlib.Path(os.environ.get("MS_ASSET_DIR", "")) / "data/robots/robotiq_2f"
+ROBOTIQ_URDF = ROBOTIQ_DIR / "robotiq_2f_85.urdf"
+OUT_DIR = pathlib.Path(os.environ.get("DG_ASSETS", "")) / "panda_robotiq_droid"
+OUT_URDF = OUT_DIR / "panda_robotiq_droid.urdf"
+
+ARM_LINKS = [f"panda_link{i}" for i in range(9)]
+ARM_JOINTS = [f"panda_joint{i}" for i in range(1, 9)]
+MOUNT_ANGLE_RAD = 0.0  # rotation about the flange axis
+COUPLING_HALF_T = (0.0070, 0.0069)  # m below / above the coupling mesh's origin (mesh bounds z -7.0 .. 6.9 mm)
+
+
+def _copy_mesh(src_root: pathlib.Path, rel: str, dst_sub: str) -> str:
+    src = (src_root / rel).resolve()
+    dst = OUT_DIR / dst_sub / rel
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(src, dst)
+    return f"{dst_sub}/{rel}"
+
+
+def build() -> pathlib.Path:
+    if OUT_DIR.exists():
+        shutil.rmtree(OUT_DIR)
+    OUT_DIR.mkdir(parents=True)
+    robot = ET.Element("robot", name="panda_robotiq_droid")
+    panda = ET.parse(PANDA_URDF).getroot()
+    for el in panda:
+        if (el.tag == "link" and el.get("name") in ARM_LINKS) or (el.tag == "joint" and el.get("name") in ARM_JOINTS):
+            for m in el.iter("mesh"):
+                m.set("filename", _copy_mesh(PANDA_URDF.parent, m.get("filename"), "panda"))
+            robot.append(el)
+    # coupling link
+    cpl = ET.SubElement(robot, "link", name="robotiq_coupling")
+    for tag in ("visual", "collision"):
+        e = ET.SubElement(cpl, tag)
+        ET.SubElement(e, "origin", xyz="0 0 0", rpy="0 0 0")
+        g = ET.SubElement(e, "geometry")
+        ET.SubElement(g, "mesh", filename=_copy_mesh(ROBOTIQ_DIR, "meshes/visual/robotiq_gripper_coupling.stl", "robotiq"),
+                      scale="0.001 0.001 0.001")
+        if tag == "visual":
+            m = ET.SubElement(e, "material", name="coupling_black")
+            ET.SubElement(m, "color", rgba="0.1 0.1 0.1 1")
+    inertial = ET.SubElement(cpl, "inertial")
+    ET.SubElement(inertial, "origin", xyz="0 0 0", rpy="0 0 0")
+    ET.SubElement(inertial, "mass", value="0.08")
+    ET.SubElement(inertial, "inertia", ixx="3e-5", ixy="0", ixz="0", iyy="3e-5", iyz="0", izz="5e-5")
+    j = ET.SubElement(robot, "joint", name="panda_coupling_joint", type="fixed")
+    ET.SubElement(j, "origin", xyz=f"0 0 {COUPLING_HALF_T[0]}", rpy=f"0 0 {MOUNT_ANGLE_RAD}")
+    ET.SubElement(j, "parent", link="panda_link8")
+    ET.SubElement(j, "child", link="robotiq_coupling")
+    j = ET.SubElement(robot, "joint", name="coupling_robotiq_joint", type="fixed")
+    ET.SubElement(j, "origin", xyz=f"0 0 {COUPLING_HALF_T[1]}", rpy="0 0 0")
+    ET.SubElement(j, "parent", link="robotiq_coupling")
+    ET.SubElement(j, "child", link="robotiq_arg2f_base_link")
+    rq = ET.parse(ROBOTIQ_URDF).getroot()
+    for el in rq:
+        if el.tag in ("link", "joint"):
+            for m in el.iter("mesh"):
+                m.set("filename", _copy_mesh(ROBOTIQ_DIR, m.get("filename"), "robotiq"))
+            robot.append(el)
+    # the Robotiq's finger links carry no inertial in the asset (commented out upstream); SAPIEN then computes one from
+    # the collision shapes, as for ManiSkill's own floating_robotiq_2f_85 and xarm6_robotiq agents
+    ET.indent(robot)
+    OUT_URDF.write_text('<?xml version="1.0" ?>\n<!-- generated by datagen/armswap/make_franka_robotiq.py -->\n'
+                        + ET.tostring(robot, encoding="unicode") + "\n")
+    return OUT_URDF
+
+
+if __name__ == "__main__":
+    p = build()
+    print(p, hashlib.sha256(p.read_bytes()).hexdigest())

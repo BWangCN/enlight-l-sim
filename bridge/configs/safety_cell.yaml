@@ -1,0 +1,19 @@
+# SafetyEnvelope parameters for the pedestal cell (T_F_E = (0.15, 0, 0.15) m; the table top 0.15 m below the
+# Enlight base). Loaded with SafetyConfig.from_dict().
+#
+# It differs from the SafetyConfig defaults in bridge/core/safety.py in ONE value: workspace_min z. The default (+0.02 m in the
+# base frame) is 0.17 m above the table top in this cell, so no object lying on the table could be grasped
+# without the safety layer clipping the command. Here the TCP may go down to 0.02 m above the table top
+# (z = -0.13 m in the base frame): at a pad gap of 20 mm the fingertips reach about 20 mm beyond the TCP
+# (datagen/agents/grav.py), so 0.02 m is the lowest TCP height at which closed fingers clear the table.
+# All other values are the defaults, copied so that this file is complete on its own.
+workspace_min: [0.20, -0.45, -0.13]
+workspace_max: [0.75, 0.45, 0.70]
+max_translation_per_cmd: 0.03
+max_rotation_per_cmd: 0.15
+max_linear_vel: 0.25
+max_angular_vel: 1.0
+gripper_min: 0.0
+gripper_max: 0.100
+nominal_dt: 0.0666666666666667
+on_violation: clamp

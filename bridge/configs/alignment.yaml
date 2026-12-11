@@ -1,0 +1,123 @@
+# Alignment: DROID (virtual Franka Panda + Robotiq 2F-85) -> canonical Enlight L + Grav action.
+# Loaded by bridge/adapters/alignment.py. Every value carries its source.
+#
+# Frames:
+#   F     = virtual Franka base (DROID robot base, panda_link0)
+#   E     = Enlight base (URDF base_link)
+#   link8 = Franka flange, the frame of DROID's recorded cartesian_position (constant-transform fit on droid_100)
+#   gc    = grasp centre of the Robotiq 2F-85 on the Franka (DROID's gripper)
+#   tcp   = canonical TCP, the grasp centre between the Grav fingertips (URDF joint base_to_tcp)
+# Canonical target: T_E_tcp = inv(T_F_E) @ T_F_link8 @ T_link8_gc @ T_gc_tcp
+
+version: 2
+
+# Profiles. The top-level values below are the default profile, `pedestal`. A named
+# profile overrides only the entries it lists (Alignment.load(profile=...) merges them over the top level).
+default_profile: pedestal
+
+control_rate_hz:
+  value: 15.0
+  source: "droid@33ae6a6 droid/robot_env.py control_hz = 15; DROID RLDS step rate (15 Hz)"
+
+base_alignment:
+  # Pose of the Enlight base expressed in the virtual Franka base (T_F_E). Translation only; both bases have
+  # z up and x forward.
+  enlight_base_in_franka_base:
+    xyz: [0.15, 0.0, 0.15]
+    rpy: [0.0, 0.0, 0.0]
+    source: >-
+      Retargeting grid of bridge/scripts/droid_replay.py on the 100 droid_100 episodes (x 0..0.45 m,
+      z -0.10..0.35 m at y = 0, then a y sweep): the offset with the highest fraction of reachable tip targets
+      (82.0%). $DATA_ROOT/eval/replay/droid_replay.json retargeting.best_offset.
+
+tip_alignment:
+  franka_flange_to_source_grasp_centre:  # T_link8_gc
+    xyz: [0.0, 0.0, 0.1558]
+    rpy: [0.0, 0.0, 0.0]
+    source: >-
+      Rotation 0 deg about z (the Robotiq closes along the flange's y axis), consistent with an estimate from
+      the droid_100 wrist images (0.2 deg, 95% interval -5.9..6.1 deg; bridge/scripts/wrist_flow.py,
+      $DATA_ROOT/eval/geometry/wrist_flow.json pooled.theta_deg) and with DROID's camera calibration
+      (-3.0..+2.4 deg; bridge/scripts/droid_raw_extrinsics.py, $DATA_ROOT/eval/geometry/droid_raw_extrinsics.json
+      theta_values_deg). Applies to every profile.
+      Offset 0.1558 m = mujoco_menagerie@526cc49 robotiq_2f85: base_mount 0.007 + base 0.0038 + pinch site
+      0.145. DROID's own coupling is not specified (about +-15 mm). The profile table_pad overrides the offset
+      with the value measured on ManiSkill's Robotiq 2F-85 model (profiles below).
+  source_grasp_centre_to_canonical_tcp:  # T_gc_tcp
+    xyz: [0.0, 0.0, 0.0]
+    rpy: [0.0, 0.0, 0.0]
+    source: >-
+      Identity: grasp centres are aligned, not flanges. Approach axis z and finger-closing axis y
+      coincide for the Grav TCP (flexiv_description@4345ffd Grav xacro, base_to_tcp) and for the Robotiq
+      grasp-centre frame defined above.
+  enlight_flange_to_tcp_m:
+    value: 0.18
+    source: "flexiv_description@4345ffd Grav xacro, fixed joint base_to_tcp (0 0 0.18); in bridge/assets/enlight_l_grav.urdf"
+
+gripper_mapping:
+  # DROID normalised gripper position g: 0 = open, 1 = closed (droid/franka/robot.py update_gripper)
+  formula: "width_m = open_width_m * (1 - g); g = 1 - width_m / open_width_m (clipped to [0, 1])"
+  open_width_m:
+    value: 0.085
+    source: >-
+      Robotiq 2F-85 stroke, 85 mm: the Grav opens to the same physical width as DROID's gripper.
+  grav_width_range_m:
+    value: [0.0, 0.100]
+    source: "flexiv_description@4345ffd Grav finger_width_joint limits"
+
+virtual_franka:
+  joint_velocity_to_delta:
+    source: >-
+      droid@33ae6a6 droid/robot_ik/robot_ik_solver.py joint_velocity_to_delta: delta = 0.2 * v rad per 15 Hz
+      step; v is scaled down if max|v| > 1. Applied to the measured joint position (droid/franka/robot.py
+      create_action_dict). Confirmed on the droid_100 data by the one-step replay of bridge/scripts/droid_replay.py.
+  state_update:
+    value: franka_response
+    source: >-
+      "target" sets q_v to the DROID desired joint position q_v + delta (the
+      literal reading). "franka_response" advances q_v by response_gain * delta, the fraction of the
+      commanded delta that DROID's Franka actually covered per control period (one-step fit on droid_100).
+      A third value, "franka_response_bias", uses the bias-corrected response model of
+      bridge/configs/virtual_franka_bias.json (bridge/scripts/fit_response_bias.py, bridge/adapters/virtual_franka.py).
+  response_gain:
+    value: [0.278, 0.246, 0.293, 0.223, 0.303, 0.303, 0.284]
+    source: >-
+      Per-joint least-squares slope of the observed per-step joint motion q[t+2] - q[t+1] on delta(v_t)
+      (the form of the state update), all 100 droid_100 episodes, 32 012 transitions:
+      $DATA_ROOT/eval/replay/droid_replay.json one_step.timing_corrected.state_update_gain (bridge/scripts/droid_replay.py).
+  resync_pos_m:
+    value: 0.03
+    source: "Chosen value: re-synchronise q_v by Franka IK when FK(q_v) and the measured tip differ by more than this"
+  resync_rot_rad:
+    value: 0.2
+    source: "Chosen value (as above, orientation)"
+  joint_limits:
+    source: "droid@33ae6a6 config/panda/franka_panda.yaml (bridge/adapters/franka.py PANDA_Q_LOWER / PANDA_Q_UPPER)"
+
+profiles:
+  pedestal:
+    # The default: the top-level values above (T_F_E = (0.15, 0, 0.15) m). No overrides.
+    description: "Enlight base 0.15 m in front of and 0.15 m above the virtual Franka base"
+  table_pad:
+    description: >-
+      Arm-swap cell: table top z = 0, the virtual Franka on the table top, the Enlight on a pad of
+      0.18 x 0.18 x 0.015 m (PAD_SIZE_M; the thickness is an estimate), so its base is 0.015 m above the virtual Franka's.
+    base_alignment:
+      enlight_base_in_franka_base:
+        xyz: [0.175, 0.0, 0.015]
+        rpy: [0.0, 0.0, 0.0]
+        source: >-
+          X_OFF = 0.175 m: reachability sweep at z = 0.015 m, y = 0 (bridge/scripts/table_pad_offset.py, x = 0..0.45 m
+          in 0.025 m steps, 100 droid_100 episodes, this profile's tip alignment): 74.6% of DROID's tip targets
+          reachable, the highest of the sweep ($DATA_ROOT/eval/armswap/table_pad_offset.json). The pedestal profile's
+          offset (0.15, 0, 0.15) m reaches 82.0% with the same tip alignment.
+    tip_alignment:
+      franka_flange_to_source_grasp_centre:
+        xyz: [0.0, 0.0, 0.1564]
+        rpy: [0.0, 0.0, 0.0]
+        source: >-
+          Pad centre of ManiSkill's Robotiq 2F-85 (robotiq_2f_85.urdf, ManiSkill-Robotiq_2F v0.1.0) on ManiSkill's
+          Panda with ManiSkill's coupling mesh (13.9 mm), at a 40 mm pad gap (the 4 cm cube):
+          datagen/armswap/robotiq.py centre_from_flange(0.040) = 0.15645 m, 0.6 mm more than the pedestal profile's 0.1558 m.
+          The pad centre moves along the flange axis with the opening: 144.2 mm open (86 mm), 151.2 mm at 66 mm,
+          153.5 mm at 57 mm, 158.1 mm closed. Mount angle 0 deg, as in the pedestal profile.

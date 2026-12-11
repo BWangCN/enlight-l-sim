@@ -1,0 +1,24 @@
+# openvla-7b: BridgeData V2's WidowX frames -> the Enlight's canonical TCP. Read by bridge/policies/openvla_7b.py.
+# base_alignment is a placement chosen for this mapping; tip_alignment and gripper follow the WidowX stack that
+# openvla's BridgeData V2 client talks to (bridge_data_robot@b841131, interbotix wx250s descriptions @834edcb).
+# Every value carries its source. bridge/scripts/openvla_bridge_eval.py works in the WidowX base frame and does not
+# read this file (rigid maps preserve the position and rotation errors it measures).
+base_alignment:            # pose of the WidowX base (interbotix wx250s base_link: x forward, z up) in the Enlight base
+  xyz_m: [0.10, 0.0, -0.15]
+  rpy_rad: [0.0, 0.0, 0.0]
+  source: >-
+    Chosen placement. Rotation identity: both bases have x forward and z up. The WidowX base stands on the table,
+    0.15 m below the Enlight base, as the virtual Franka base does in the default (pedestal) profile of
+    bridge/configs/alignment.yaml (enlight_base_in_franka_base z = 0.15 m); 0.10 m forward, so that the tool
+    positions of the BridgeData V2 sample (x about 0.17-0.35 m) land 0.27-0.45 m in front of the Enlight base.
+tip_alignment:
+  tcp_offset_along_approach_m: 0.0
+  source: >-
+    canonical TCP = ee_gripper_link, the frame of BridgeData V2's state (interbotix_xs_modules mr_descriptions wx250s M,
+    = ee_gripper_link of interbotix_xsarm_descriptions wx250s.urdf.xacro at 834edcb, 27.6 mm beyond fingers_link along
+    the gripper axis). Axes: z_tcp = x_ee (approach), y_tcp = y_ee (finger travel), x_tcp = -z_ee.
+gripper:
+  open_threshold: 0.5      # bridge_data_robot robot_base_env.py step(): gripper_midpoint = 0.5 for the binary gripper
+  open_width_m: 0.085      # the source gripper's full opening maps to 0.085 m, as DROID's gripper does
+                           # (bridge/configs/alignment.yaml gripper_mapping.open_width_m, the Robotiq 2F-85 stroke)
+  closed_width_m: 0.0

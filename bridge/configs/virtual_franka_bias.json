@@ -1,0 +1,151 @@
+{
+ "description": "Bias-corrected virtual Franka state update franka_response_bias, fitted on all 100 droid_100 episodes by bridge/scripts/fit_response_bias.py and read by bridge/adapters/virtual_franka.py (ResponseBias). Per joint j, with d_j = DROID joint_velocity_to_delta(v)_j (velocity form) or q_target_j - q_v_j (absolute-target form): q_v[j] <- q_v[j] + coef[0] * u_j + coef[1:] . features_j(q_v), u_j = d_j (gain_offset, gain_gravity_offset, gain_trig_offset) or sign(d_j) max(|d_j| - w_j, 0) (deadband_offset, w_j = deadband_w_rad); features: gain_offset and deadband_offset [1]; gain_gravity_offset [1, z.Jv_j(q), R_f(q)^T (z x a_j(q))] (R_f = flange rotation); gain_trig_offset [1, sin q, cos q].",
+ "model": "deadband_offset",
+ "meets_all_criteria": false,
+ "selection_rule": "no model met all three criteria: among the models meeting (i) and (iii), the smallest held-out median |vertical offset| (5-fold), then the fewest parameters",
+ "parameters": {
+  "name": "deadband_offset",
+  "coef_per_joint": [
+   [
+    0.36239802919590264,
+    0.00037885462795348844
+   ],
+   [
+    0.2933174466212983,
+    0.0020190978454952984
+   ],
+   [
+    0.35662454245012204,
+    -0.0003164119309277621
+   ],
+   [
+    0.27833750128396945,
+    0.00045367270376314115
+   ],
+   [
+    0.4580262947578015,
+    -0.00032394018707724507
+   ],
+   [
+    0.4395303189440703,
+    0.0008170028487969047
+   ],
+   [
+    0.40728443120257873,
+    0.0004406051393719427
+   ]
+  ],
+  "ridge_alpha": [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "dropped_columns_per_joint": [
+   [],
+   [],
+   [],
+   [],
+   [],
+   [],
+   []
+  ],
+  "deadband_w_rad": [
+   0.010209796637296677,
+   0.013845409035682677,
+   0.008086514472961426,
+   0.017820109367370607,
+   0.021657270938158037,
+   0.021353742241859437,
+   0.02271324223279953
+  ],
+  "n_params": 21
+ },
+ "fit_script": "bridge/scripts/fit_response_bias.py",
+ "data": "droid_100 (all 100 episodes), $DATA_ROOT/datasets/droid_100_npz",
+ "data_hash_sha256": "27d547a2a9f44b88dadc205a9855847b77f3be21cbf4ef8a1415cbe4b79b4be2",
+ "cross_validation": {
+  "5fold": {
+   "criteria": {
+    "i_reduction_J2": 0.9966044561730519,
+    "i_reduction_J6": 0.991389844525378,
+    "i": true,
+    "ii_fraction_above": 0.53,
+    "ii_median_abs_vertical_mm": 105.4170693387571,
+    "ii_gain_only_median_abs_vertical_mm": 178.20399014650326,
+    "ii": false,
+    "iii_8step_median_mm": 18.000765425931487,
+    "iii_gain_only_8step_median_mm": 18.385286692944174,
+    "iii": true,
+    "all": false
+   },
+   "residual_mean_mrad": {
+    "gain_only": [
+     0.4774139098903087,
+     1.6189413502723045,
+     -0.38990884349917965,
+     -0.042507688073666,
+     -0.37450018025426496,
+     1.035879069379802,
+     0.48531904781410845
+    ],
+    "deadband_offset": [
+     0.0008865393402351147,
+     0.005497186308108089,
+     -0.01113001911197757,
+     0.0027584659194536286,
+     -0.005414489584093595,
+     -0.0089190798402668,
+     0.017393012589317372
+    ]
+   },
+   "fidelity_8_median_mm": {
+    "gain_only": 18.385286692944174,
+    "deadband_offset": 18.000765425931487
+   }
+  },
+  "leave_one_lab_out": {
+   "criteria": {
+    "i_reduction_J2": 0.9627489736097101,
+    "i_reduction_J6": 0.9193378112687841,
+    "i": true,
+    "ii_fraction_above": 0.52,
+    "ii_median_abs_vertical_mm": 115.12904412613415,
+    "ii_gain_only_median_abs_vertical_mm": 181.68278474077042,
+    "ii": false,
+    "iii_8step_median_mm": 18.46423745286585,
+    "iii_gain_only_8step_median_mm": 18.434919240177845,
+    "iii": true,
+    "all": false
+   },
+   "residual_mean_mrad": {
+    "gain_only": [
+     0.48017315152283685,
+     1.6177672309237578,
+     -0.38814328976194645,
+     -0.05124917903295934,
+     -0.37792571566065236,
+     1.0404572266143381,
+     0.4877019415106004
+    ],
+    "deadband_offset": [
+     -0.023877426601300704,
+     -0.060263489812487046,
+     -0.01565161448084074,
+     0.008496627475156032,
+     -0.020549811082481047,
+     -0.0839255571799232,
+     0.0006630701482202553
+    ]
+   },
+   "fidelity_8_median_mm": {
+    "gain_only": 18.434919240177845,
+    "deadband_offset": 18.46423745286585
+   }
+  }
+ },
+ "note": "no model met all three criteria; the default state update (bridge/configs/alignment.yaml) is franka_response"
+}

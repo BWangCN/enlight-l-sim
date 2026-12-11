@@ -1,0 +1,23 @@
+# Arm-swap cell (profile table_pad). Read by datagen/armswap/cell.py.
+# World frame = ManiSkill's (table top z = 0, x away from the robots). Every value carries its source.
+
+franka_base_world: [-0.615, 0.0, 0.0]     # ManiSkill's usual Panda position (TableSceneBuilder), on the table top
+alignment_profile: table_pad              # bridge/configs/alignment.yaml: T_F_E = (0.175, 0, 0.015) m, grasp centre 0.1564 m
+pad_size_m: [0.18, 0.18, 0.015]           # PAD_SIZE_M (the thickness is an estimate)
+safety_config: bridge/configs/safety_table_pad.yaml
+contact_force_limit_n: 20.0               # CONTACT_FORCE_LIMIT_N
+control_hz: 15                            # CONTROL_HZ
+episode_steps: 450                        # EPISODE_STEPS (30 s)
+replan_every: 8                           # REPLAN_EVERY
+
+cameras:
+  # from the droid_100 camera calibrations
+  intrinsics: {width: 320, height: 180, fx: 129.565445, fy: 129.565445, cx: 160.0, cy: 90.0}
+  #   nominal ZED Mini intrinsics (102 deg horizontal FOV), both cameras
+  exterior:
+    # exterior camera 1 of droid_100 episode 58 (TRI), the medoid of 80 calibrated
+    # poses; OpenCV camera axes, in the virtual Franka's base frame
+    T_franka_cam_cv: [[-0.578654, -0.281601, 0.765415, 0.208765], [-0.815406, 0.218766, -0.535962, 0.597338], [-0.016519, -0.934260, -0.356209, 0.410866], [0.000000, 0.000000, 0.000000, 1.000000]]
+  wrist:
+    # DROID's wrist camera geometry (median of 26 DROID calibrations), OpenCV axes, in panda_link8
+    T_link8_cam_cv: [[-0.006362, 0.944374, 0.328811, -0.076661], [-0.999957, -0.003785, -0.008477, 0.033318], [-0.006761, -0.328851, 0.944358, 0.019331], [0.000000, 0.000000, 0.000000, 1.000000]]

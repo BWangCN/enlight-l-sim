@@ -1,0 +1,13 @@
+# SafetyEnvelope parameters for the arm-swap cell, profile table_pad (T_F_E = (0.175, 0, 0.015) m). Loaded with
+# SafetyConfig.from_dict(). Lowest tool height = table top + 0.02 m (+0.005 m in the Enlight base frame). The other
+# limits equal bridge/configs/safety_cell.yaml, which equals the SafetyConfig defaults except its own workspace_min z.
+workspace_min: [0.20, -0.45, 0.005]
+workspace_max: [0.75, 0.45, 0.70]
+max_translation_per_cmd: 0.03
+max_rotation_per_cmd: 0.15
+max_linear_vel: 0.25
+max_angular_vel: 1.0
+gripper_min: 0.0
+gripper_max: 0.100
+nominal_dt: 0.0666666666666667
+on_violation: clamp

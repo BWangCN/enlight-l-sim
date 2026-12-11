@@ -1,0 +1,32 @@
+# Cameras of the simulated tasks. Every value here was chosen for a plausible view of the work area.
+#
+# Conventions: positions in metres. "world" = ManiSkill world frame (table top at z = 0, x away from the
+# robot); the Enlight base is at world (-0.465, 0, 0.15) (pedestal cell). Each camera is given by an eye
+# point and a look-at point, and a vertical field of view. Image size is IMAGE_SIZE (320 x 180).
+# Intrinsics and extrinsics (OpenCV convention, camera-to-base and camera-to-world) are stored with every
+# episode by the generators.
+
+image_size: {width: 320, height: 180}
+
+exterior:
+  # Fixed third-person view of the work area, from the front-right of the robot (like a DROID exterior
+  # camera). Jittered per episode (uniform in a ball of 3 cm for the eye, and up to 3 deg about a random
+  # axis for the orientation).
+  frame: world
+  eye: [0.30, -0.50, 0.45]
+  look_at: [-0.10, 0.00, 0.02]
+  fovy_deg: 42.0          # ~ a RealSense D435 colour camera (69 x 42 deg)
+  near: 0.01
+  far: 5.0
+  jitter: {position_m: 0.03, rotation_deg: 3.0}
+
+wrist:
+  # Attached to the gripper base (link grav_base_link; z = tool axis, the fingers open along y), offset along
+  # x so that both fingers are in view, looking along the fingers towards a point just beyond the TCP.
+  frame: grav_base_link
+  eye: [0.075, 0.0, 0.045]
+  look_at: [0.0, 0.0, 0.22]
+  up: [1.0, 0.0, 0.0]     # image "up" points away from the tool axis: the fingers appear at the bottom
+  fovy_deg: 58.0          # ~ a RealSense D405 (87 x 58 deg)
+  near: 0.01
+  far: 3.0

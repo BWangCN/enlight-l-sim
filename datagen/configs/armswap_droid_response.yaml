@@ -1,0 +1,22 @@
+# Response of the simulated DROID Franka (datagen/armswap/franka_robotiq.py, DroidArmController).
+# Per joint j, the joint motion over one 15 Hz control step, d[t] = joint target - measured joints when the command is
+# applied (joint-velocity actions: d = DROID's joint_velocity_to_delta(v) = 0.2 v after its scale-down; joint-position
+# actions: d = target - measured, as DROID's controller receives an absolute joint target either way):
+#   momentum        dq[t] = a_j dq[t-1] + b_j d_j[t]
+#   momentum_bias   dq[t] = a_j dq[t-1] + b_j s(d_j[t]; w_j) + c_j,  s(d; w) = sign(d) max(|d| - w, 0)
+#                   (the momentum model plus a dead band and an offset; datagen/armswap/fit_droid_response.py,
+#                   which also reports the held-out evaluation)
+model: momentum_bias
+momentum:
+  # datagen/armswap/fit_droid_response.py, least squares on all 100 droid_100 episodes,
+  # $DATA_ROOT/eval/armswap/droid_response_fit.json final_all_100.momentum
+  a: [0.723752, 0.786355, 0.687972, 0.793295, 0.676406, 0.737005, 0.700962]
+  b: [0.089241, 0.058191, 0.104640, 0.050712, 0.106260, 0.087771, 0.092343]
+momentum_bias:
+  # datagen/armswap/fit_droid_response.py, all 100 droid_100 episodes (data hash 27d547a2a9f44b88...),
+  # $DATA_ROOT/eval/armswap/droid_response_fit.json final_all_100.momentum_bias
+  a: [0.663805, 0.743486, 0.646044, 0.747531, 0.418904, 0.61255, 0.534139]
+  b: [0.144763, 0.084698, 0.150491, 0.0767683, 0.274969, 0.187509, 0.201667]
+  c: [0.000129763, 0.000524241, -0.000120613, 0.000101705, -0.000193077, 0.000297005, 0.000202958]   # rad per step
+  w: [0.0123592, 0.0163628, 0.0106136, 0.0189339, 0.0216573, 0.0233874, 0.0237948]   # rad
+qd_max: [2.175, 2.175, 2.175, 2.175, 2.61, 2.61, 2.61]   # Panda joint speed limits (rad/s), panda_v2.urdf

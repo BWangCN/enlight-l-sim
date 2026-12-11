@@ -1,0 +1,13 @@
+# Simulation parameters. Code reads this file through datagen/config.py.
+control_hz: 15              # CONTROL_HZ: control rate of the tasks and datasets (the bridge's rate)
+image_size: {width: 320, height: 180}   # IMAGE_SIZE, both cameras
+episodes_per_set: 1000      # EPISODES_PER_SET: kept episodes per task and per generator
+
+# Derived / fixed
+sim_freq: 120               # physics rate; 8 sub-steps per 15 Hz control step (must be a multiple of control_hz)
+solver_position_iterations: 30   # PhysX TGS; ManiSkill's default is 15. The closed Grav parallelograms need more
+                            # (loop opening under a 20 N grip: 0.46 mm at 15, 0.17 mm at 30; agents/enlight.py)
+enlight_base_world: [-0.465, 0.0, 0.15]   # ManiSkill's Panda base x = -0.615 on the table; Enlight 0.15 m closer, 0.15 m up
+table_top_world_z: 0.0      # ManiSkill TableSceneBuilder: table top at z = 0
+pedestal_half_size: [0.10, 0.10, 0.075]   # box under the Enlight base, from the table top to the base
+safety_config: bridge/configs/safety_cell.yaml
